@@ -1,0 +1,361 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Backup & Restore Service API",
+    "description": "Flask API for managing router configuration backups. All endpoints are designed to be triggered by a Jenkins pipeline.",
+    "version": "1.0.0"
+  },
+  "servers": [
+    {
+      "url": "https://api-netman.dheerajgajula.com",
+      "description": "Production server (nginx reverse proxy)"
+    }
+  ],
+  "paths": {
+    "/api/config/push-beta": {
+      "post": {
+        "tags": ["Beta Config"],
+        "summary": "Push a new config to Beta",
+        "description": "Triggered by Jenkins pipeline on config change. Saves the router's running config to the beta collection.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfigInput"
+              },
+              "example": {
+                "router_hostname": "nyc-core-rtr-01",
+                "router_management_ip": "192.168.100.10",
+                "backed_up_config": "hostname nyc-core-rtr-01\ninterface GigabitEthernet0/0\n ip address 10.0.0.1 255.255.255.0\n no shutdown"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Config pushed to beta collection",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": { "type": "string", "example": "success" },
+                    "message": { "type": "string", "example": "Config pushed to beta collection" },
+                    "beta_id": { "type": "string", "example": "663f1a2b3c4d5e6f7a8b9c0d" }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Missing required field or empty body",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/config/promote-beta": {
+      "post": {
+        "tags": ["Beta Config"],
+        "summary": "Promote Beta to Golden Running Config",
+        "description": "Triggered by Jenkins pipeline after ALL tests pass. Promotes the latest beta config to golden running config.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HostnameInput"
+              },
+              "example": {
+                "router_hostname": "nyc-core-rtr-01"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Beta config promoted to golden running config",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": { "type": "string", "example": "success" },
+                    "message": { "type": "string", "example": "Beta config promoted to golden running config" },
+                    "golden_running_id": { "type": "string", "example": "663f1a2b3c4d5e6f7a8b9c0d" }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Missing router_hostname",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          },
+          "404": {
+            "description": "No beta config found for the given router",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/config/rollback": {
+      "get": {
+        "tags": ["Rollback"],
+        "summary": "Get Rollback Config (latest Golden Running)",
+        "description": "Triggered by Jenkins pipeline when tests FAIL on beta config. Returns the latest golden running config and deletes all failed beta configs for the router.",
+        "parameters": [
+          {
+            "name": "router_hostname",
+            "in": "query",
+            "required": true,
+            "schema": { "type": "string" },
+            "example": "nyc-core-rtr-01"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Rollback config retrieved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": { "type": "string", "example": "success" },
+                    "router_hostname": { "type": "string", "example": "nyc-core-rtr-01" },
+                    "router_management_ip": { "type": "string", "example": "192.168.100.10" },
+                    "backup_timestamp": { "type": "string", "format": "date-time", "example": "2026-04-11T23:00:00" },
+                    "backed_up_config": { "type": "string", "example": "hostname nyc-core-rtr-01\n..." }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Missing router_hostname query param",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          },
+          "404": {
+            "description": "No golden running config found",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/config/nightly-backup": {
+      "post": {
+        "tags": ["Nightly Backup"],
+        "summary": "Save a Nightly Backup",
+        "description": "Triggered by Jenkins nightly cron job. Saves the router's current running config as a nightly backup.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfigInput"
+              },
+              "example": {
+                "router_hostname": "nyc-core-rtr-01",
+                "router_management_ip": "192.168.100.10",
+                "backed_up_config": "hostname nyc-core-rtr-01\ninterface GigabitEthernet0/0\n ip address 10.0.0.1 255.255.255.0\n no shutdown"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Nightly backup saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": { "type": "string", "example": "success" },
+                    "message": { "type": "string", "example": "Nightly backup saved" },
+                    "nightly_id": { "type": "string", "example": "663f1a2b3c4d5e6f7a8b9c0d" }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Missing required field or empty body",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/config/promote-golden": {
+      "post": {
+        "tags": ["Golden Config"],
+        "summary": "Promote Golden Running to Golden Config",
+        "description": "Triggered manually by an engineer via Jenkins. Promotes the latest golden running config to the permanent golden config collection.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HostnameInput"
+              },
+              "example": {
+                "router_hostname": "nyc-core-rtr-01"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Golden running config promoted to golden config",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": { "type": "string", "example": "success" },
+                    "message": { "type": "string", "example": "Golden running config promoted to golden config" },
+                    "golden_id": { "type": "string", "example": "663f1a2b3c4d5e6f7a8b9c0d" }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Missing router_hostname",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          },
+          "404": {
+            "description": "No golden running config found",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/config/all": {
+      "get": {
+        "tags": ["All Configs"],
+        "summary": "Get all configs for a router",
+        "description": "Returns the latest config from every collection (beta, golden running, golden, nightly) for the given router hostname. Used by the frontend to display all available configs.",
+        "parameters": [
+          {
+            "name": "router_hostname",
+            "in": "query",
+            "required": true,
+            "schema": { "type": "string" },
+            "example": "nyc-core-rtr-01"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "All configs retrieved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": { "type": "string", "example": "success" },
+                    "router_hostname": { "type": "string", "example": "nyc-core-rtr-01" },
+                    "configs": {
+                      "type": "object",
+                      "properties": {
+                        "beta_configs": { "$ref": "#/components/schemas/ConfigEntry" },
+                        "golden_running_configs": { "$ref": "#/components/schemas/ConfigEntry" },
+                        "golden_configs": { "$ref": "#/components/schemas/ConfigEntry" },
+                        "nightly_build_configs": { "$ref": "#/components/schemas/ConfigEntry" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Missing router_hostname query param",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          },
+          "404": {
+            "description": "No configs found for the given router",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ConfigInput": {
+        "type": "object",
+        "required": ["router_hostname", "router_management_ip", "backed_up_config"],
+        "properties": {
+          "router_hostname": { "type": "string", "description": "Hostname of the router" },
+          "router_management_ip": { "type": "string", "description": "Management IP address of the router" },
+          "backed_up_config": { "type": "string", "description": "Full show running-config output" }
+        }
+      },
+      "HostnameInput": {
+        "type": "object",
+        "required": ["router_hostname"],
+        "properties": {
+          "router_hostname": { "type": "string", "description": "Hostname of the router" }
+        }
+      },
+      "ConfigEntry": {
+        "type": "object",
+        "nullable": true,
+        "properties": {
+          "router_hostname": { "type": "string", "example": "nyc-core-rtr-01" },
+          "router_management_ip": { "type": "string", "example": "192.168.100.10" },
+          "backup_timestamp": { "type": "string", "format": "date-time", "example": "2026-04-11T23:00:00" },
+          "backed_up_config": { "type": "string", "example": "hostname nyc-core-rtr-01\n..." }
+        }
+      },
+      "ErrorResponse": {
+        "type": "object",
+        "properties": {
+          "status": { "type": "string", "example": "error" },
+          "message": { "type": "string", "example": "Missing required field: router_hostname" }
+        }
+      }
+    }
+  }
+}
