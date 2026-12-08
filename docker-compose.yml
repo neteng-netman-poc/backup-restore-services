@@ -5,7 +5,7 @@ services:
     image: mongo:7.0.32-rc2-jammy
     container_name: mongodb
     ports:
-      - "27017:27017"
+      - "127.0.0.1:27017:27017"
     volumes:
       - mongodb_data:/data/db
     restart: unless-stopped
@@ -14,7 +14,7 @@ services:
     build: .
     container_name: backup-restore-backend
     ports:
-      - "5555:5555"
+      - "127.0.0.1:5555:5555"
     environment:
       - MONGO_URI=mongodb://mongodb:27017
     depends_on:
